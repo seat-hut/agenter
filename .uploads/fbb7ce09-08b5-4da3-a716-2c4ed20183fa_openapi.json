@@ -1,0 +1,307 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "行知 TripOS · 酒店接入 API",
+    "version": "1.0.0",
+    "description": "本地酒店/票务查询 API，封装 RollingGo CLI 与可配置的票务数据源。仅监听 127.0.0.1。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8090",
+      "description": "本机服务"
+    }
+  ],
+  "paths": {
+    "/api/status": {
+      "get": {
+        "summary": "数据源状态",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "当前酒店/票务数据源与缓存状态",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hotels": {
+      "get": {
+        "summary": "查询酒店",
+        "operationId": "searchHotels",
+        "parameters": [
+          {"name": "city", "in": "query", "schema": {"type": "string", "default": "上海"}, "description": "城市"},
+          {"name": "keyword", "in": "query", "schema": {"type": "string"}, "description": "地点/景点/地铁站/机场，留空按城市查询"},
+          {"name": "checkin", "in": "query", "schema": {"type": "string", "format": "date"}, "description": "入住日期 YYYY-MM-DD，默认明天"},
+          {"name": "nights", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 14, "default": 1}, "description": "入住晚数"},
+          {"name": "refresh", "in": "query", "schema": {"type": "string", "enum": ["0", "1"], "default": "0"}, "description": "1 表示绕过 24 小时缓存"}
+        ],
+        "responses": {
+          "200": {
+            "description": "酒店列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotelResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets": {
+      "get": {
+        "summary": "查询景区票务",
+        "operationId": "searchTickets",
+        "parameters": [
+          {"name": "city", "in": "query", "schema": {"type": "string", "default": "上海"}},
+          {"name": "keyword", "in": "query", "schema": {"type": "string"}, "description": "景区/景点名称"},
+          {"name": "date", "in": "query", "schema": {"type": "string", "format": "date"}, "description": "游玩日期 YYYY-MM-DD"}
+        ],
+        "responses": {
+          "200": {
+            "description": "票务列表（可能为 Mock 或真实数据源）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TicketResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "summary": "OpenAI 兼容模型代理（流式）",
+        "operationId": "proxyChat",
+        "description": "由 server.py 转发到模型服务商，绕开浏览器 CORS；Key 只用于本次转发，不落盘。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ChatInput"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "模型响应；stream=true 时为 text/event-stream",
+            "content": {
+              "text/event-stream": {"schema": {"type": "string"}},
+              "application/json": {"schema": {"type": "object"}}
+            }
+          }
+        }
+      }
+    },
+    "/api/config": {
+      "get": {
+        "summary": "读取数据源配置",
+        "operationId": "getConfig",
+        "responses": {
+          "200": {
+            "description": "配置状态（Key 不明文返回）",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      },
+      "post": {
+        "summary": "保存数据源配置",
+        "operationId": "saveConfig",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "保存后的配置状态",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    },
+    "/api/test": {
+      "post": {
+        "summary": "测试数据源连接",
+        "operationId": "testProviders",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {"type": "string", "enum": ["hotel", "ticket", "all"], "default": "all"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "各数据源的测试结果",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    },
+    "/api/refresh": {
+      "get": {
+        "summary": "清空查询缓存",
+        "operationId": "clearCache",
+        "responses": {
+          "200": {
+            "description": "清理数量",
+            "content": {"application/json": {"schema": {"type": "object"}}}
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "hotel": {
+            "type": "object",
+            "properties": {
+              "provider": {"type": "string", "examples": ["rgh"]},
+              "label": {"type": "string"},
+              "configured": {"type": "boolean"},
+              "keySaved": {"type": "boolean"},
+              "rghPath": {"type": "string"},
+              "mock": {"type": "boolean"}
+            }
+          },
+          "ticket": {"type": "object"},
+          "cacheHours": {"type": "integer"},
+          "cacheCount": {"type": "integer"}
+        }
+      },
+      "HotelItem": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string"},
+          "star": {"type": "string"},
+          "type": {"type": "string"},
+          "price": {"type": ["number", "null"]},
+          "currency": {"type": "string"},
+          "address": {"type": "string"},
+          "distance": {"type": "string"},
+          "rating": {"type": ["number", "null"]},
+          "tags": {"type": "array", "items": {"type": "string"}},
+          "image": {"type": "string"},
+          "bookingUrl": {"type": "string"},
+          "source": {"type": "string"},
+          "mock": {"type": "boolean"}
+        }
+      },
+      "HotelResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "kind": {"type": "string", "examples": ["hotel"]},
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "configured": {"type": "boolean"},
+          "cached": {"type": "boolean"},
+          "updatedAt": {"type": "string"},
+          "query": {"type": "object"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/HotelItem"}},
+          "error": {"type": "string"}
+        }
+      },
+      "TicketItem": {
+        "type": "object",
+        "properties": {
+          "attraction": {"type": "string"},
+          "name": {"type": "string"},
+          "type": {"type": "string"},
+          "price": {"type": ["number", "null"]},
+          "originalPrice": {"type": ["number", "null"]},
+          "currency": {"type": "string"},
+          "date": {"type": "string"},
+          "address": {"type": "string"},
+          "openTime": {"type": "string"},
+          "notes": {"type": "string"},
+          "bookingUrl": {"type": "string"},
+          "source": {"type": "string"},
+          "mock": {"type": "boolean"}
+        }
+      },
+      "TicketResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {"type": "boolean"},
+          "kind": {"type": "string", "examples": ["ticket"]},
+          "provider": {"type": "string"},
+          "label": {"type": "string"},
+          "configured": {"type": "boolean"},
+          "cached": {"type": "boolean"},
+          "updatedAt": {"type": "string"},
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/TicketItem"}},
+          "error": {"type": "string"}
+        }
+      },
+      "ChatInput": {
+        "type": "object",
+        "required": ["base", "model", "messages"],
+        "properties": {
+          "base": {"type": "string", "description": "OpenAI 兼容 Base URL，例如 https://api.deepseek.com/v1"},
+          "key": {"type": "string", "description": "本次请求使用的 API Key；服务端不保存"},
+          "model": {"type": "string"},
+          "messages": {"type": "array", "items": {"type": "object"}},
+          "stream": {"type": "boolean", "default": true},
+          "temperature": {"type": "number"},
+          "tools": {"type": "array", "items": {"type": "object"}},
+          "max_tokens": {"type": "integer"}
+        }
+      },
+      "ConfigInput": {
+        "type": "object",
+        "properties": {
+          "hotel": {
+            "type": "object",
+            "properties": {
+              "provider": {"type": "string", "enum": ["rgh", "rollinggo", "custom", "mock", "none"]},
+              "apiKey": {"type": "string"},
+              "baseUrl": {"type": "string"},
+              "customUrl": {"type": "string"},
+              "rghPath": {"type": "string"},
+              "headers": {"type": "object"}
+            }
+          },
+          "ticket": {
+            "type": "object",
+            "properties": {
+              "provider": {"type": "string", "enum": ["aliyun", "custom", "mock", "none"]},
+              "appCode": {"type": "string"},
+              "baseUrl": {"type": "string"},
+              "cityId": {"type": "string"},
+              "proId": {"type": "string"},
+              "customUrl": {"type": "string"},
+              "headers": {"type": "object"}
+            }
+          },
+          "cacheHours": {"type": "integer", "minimum": 1, "maximum": 168}
+        }
+      }
+    }
+  }
+}

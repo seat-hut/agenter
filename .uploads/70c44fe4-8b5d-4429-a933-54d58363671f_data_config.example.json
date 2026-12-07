@@ -1,0 +1,21 @@
+{
+  "_comment": "hotel.provider 可选 rgh（本机已登录 CLI）、rollinggo（MCP Key）、custom、mock、none；ticket 可选 aliyun、custom、mock、none。",
+  "hotel": {
+    "provider": "rgh",
+    "apiKey": "",
+    "baseUrl": "",
+    "customUrl": "",
+    "headers": {},
+    "rghPath": ""
+  },
+  "ticket": {
+    "provider": "aliyun",
+    "appCode": "",
+    "baseUrl": "",
+    "cityId": "",
+    "proId": "",
+    "customUrl": "",
+    "headers": {}
+  },
+  "cacheHours": 24
+}
