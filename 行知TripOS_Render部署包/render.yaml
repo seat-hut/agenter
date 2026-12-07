@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: tripos-travel-agent
+    runtime: python
+    # Persistent disk requires a paid Render instance. Free plan does not support disk.
+    plan: starter
+    region: singapore
+    buildCommand: "pip install -r requirements.txt"
+    startCommand: "python server.py --host 0.0.0.0 --port $PORT"
+    healthCheckPath: /api/status
+    autoDeploy: true
+    disk:
+      name: tripos-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: TRIPOS_DATA_DIR
+        value: /var/data
+      - key: TRIPOS_DB
+        value: /var/data/tripos.db
+      - key: TRIPOS_PUBLIC_MODE
+        value: "1"
+      - key: TRIPOS_HOTEL_PROVIDER
+        value: rollinggo
+      - key: TRIPOS_TICKET_PROVIDER
+        value: aliyun
+      - key: ROLLINGGO_API_KEY
+        sync: false
+      - key: ALIYUN_APPCODE
+        sync: false
+      - key: ALIYUN_BASE_URL
+        value: https://jmqgjdcx.market.alicloudapi.com/area/scenic-spots
+      - key: TRIPOS_ADMIN_TOKEN
+        sync: false
+      - key: TRIPOS_ALLOWED_MODEL_HOSTS
+        value: api.deepseek.com,api.openai.com,api.moonshot.cn,dashscope.aliyuncs.com,open.bigmodel.cn
+      - key: TRIPOS_MODEL_BASE
+        sync: false
+      - key: TRIPOS_MODEL_KEY
+        sync: false
+      - key: TRIPOS_MODEL_NAME
+        value: deepseek-chat
+      - key: TRIPOS_PUBLIC_BASE_URL
+        sync: false

@@ -1,0 +1,2 @@
+# 本项目后端只使用 Python 标准库，无第三方依赖。
+# Render 仍会执行 pip install -r requirements.txt；保留此文件以便识别 Python 项目。
